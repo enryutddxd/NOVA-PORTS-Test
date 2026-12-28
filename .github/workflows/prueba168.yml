@@ -1,0 +1,40 @@
+name: Prueba en línea R36S 1.68
+on:
+  push:
+    branches: [prueba-r36s-168]
+permissions:
+  contents: write
+jobs:
+  prueba:
+    if: github.repository == 'enryutddxd/NOVA-PORTS-Test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruir y verificar archivos
+        run: |
+          cd paquetes
+          cat p?? > NOVA-PORTS-R36S-1.68-AES.zip
+          cat > SHA256SUMS <<'EOF'
+          1935d240d0f8e616d425df324da4cb5c27df5af5a374c59b4a0340e06774bc8b  NOVA-PORTS-R36S-1.68-AES.zip
+          a4332799a86af3958c3272a5844247134ef6bd6a00b5d23f28030fedf928bd65  TGStore-R36S-AES.sig
+          88a5cb5c1def98e71b1e61c529d8246384c1f946a9260c51d4fc9678739d01c7  TGStore-R36S-AES.tgup
+          EOF
+          sha256sum -c SHA256SUMS
+          unzip -tq NOVA-PORTS-R36S-1.68-AES.zip
+      - name: Publicar únicamente en el repositorio de pruebas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd paquetes
+          gh release create r36s-1.68 --target 8e07b381d0a573f879e962b1c3a6f071507acdd0 --prerelease --latest=false --title 'NOVA PORTS 1.68 · Prueba R36S' --notes 'Prueba de actualización desde TGStore 1.66 AES en una SD de prueba. El canal estable de TGStore permanece sin cambios. El ZIP completo es para instalación limpia. Los archivos .sig y .tgup son para el actualizador.' *.zip *.sig *.tgup
+      - name: Verificar las tres descargas públicas sin credenciales
+        run: |
+          mkdir verificacion
+          cd verificacion
+          for f in TGStore-R36S-AES.sig TGStore-R36S-AES.tgup NOVA-PORTS-R36S-1.68-AES.zip; do
+            curl -fsSL --retry 5 --retry-all-errors --max-time 150 "https://github.com/enryutddxd/NOVA-PORTS-Test/releases/download/r36s-1.68/$f" -o "$f"
+          done
+          sha256sum -c ../paquetes/SHA256SUMS
